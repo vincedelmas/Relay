@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/vincedelmas/Relay/compare/v0.2.2...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **sandbox:** add listTools/describeTool helpers and remove playground ([8b626d6](https://github.com/vincedelmas/Relay/commit/8b626d63e0e151ccbffb05fe3ec9f7aaefc38a77))
+
 ## [0.2.2](https://github.com/vincedelmas/Relay/compare/v0.2.1...v0.2.2) (2026-11-27)
 
 
