@@ -122,7 +122,6 @@ export const listProvidersWithSummary = () => {
                 readOnly: t.readOnly,
                 description: t.description,
                 destructive: t.destructive,
-                inputSchemaJson: JSON.stringify(t.inputSchema, null, 2),
             })),
         };
     });
@@ -445,8 +444,6 @@ export const syncProviderTools = async (providerId: string, options?: { signal?:
 
 const getPermittedProviders = (policy: GatewayPolicyContext) => {
     const enabledProviders = db.select().from(provider).where(eq(provider.enabled, true)).orderBy(asc(provider.slug)).all();
-    if (policy.allowedProviderIds === null) return enabledProviders;
-
     const allowed = new Set(policy.allowedProviderIds);
     return enabledProviders.filter((p) => allowed.has(p.id));
 };
@@ -522,15 +519,16 @@ export const listPermittedTools = (policy: GatewayPolicyContext) => {
         .map((tool) => {
             const p = providerMap.get(tool.providerId)!;
             return {
-                classicName: `${p.slug}__${tool.jsName}`,
-                providerSlug: p.slug,
-                toolName: tool.name,
-                jsName: tool.jsName,
                 title: tool.title,
-                description: `[${p.name}] ${tool.description || tool.title || tool.name}`,
-                inputSchema: tool.inputSchema,
+                jsName: tool.jsName,
+                toolName: tool.name,
+                providerSlug: p.slug,
                 readOnly: tool.readOnly,
                 destructive: tool.destructive,
+                inputSchema: tool.inputSchema,
+                classicName: `${p.slug}__${tool.jsName}`,
+                outputSchema: tool.outputSchema ?? undefined,
+                description: `[${p.name}] ${tool.description || tool.title || tool.name}`,
             };
         });
 };
@@ -603,30 +601,6 @@ const resolvePermittedTool = (
     }
 
     return resolved;
-};
-
-
-const getPermittedToolManifest = (policy: GatewayPolicyContext): Record<string, string[]> => {
-    const providers = getPermittedProviders(policy);
-    if (providers.length === 0) return {};
-
-    const providerMap = new Map(providers.map((p) => [p.id, p]));
-    const rows = db.select()
-        .from(providerTool)
-        .where(and(
-            inArray(providerTool.providerId, providers.map((p) => p.id)),
-            eq(providerTool.enabled, true),
-        ))
-        .all();
-
-    const manifest: Record<string, string[]> = {};
-    for (const row of rows) {
-        const p = providerMap.get(row.providerId)!;
-        if ((policy.readOnly || p.readOnly) && !row.readOnly) continue;
-        manifest[p.slug] ??= [];
-        manifest[p.slug].push(row.jsName);
-    }
-    return manifest;
 };
 
 
@@ -722,13 +696,30 @@ export const executeSandboxScript = async (
     input: { code: string; timeoutMs?: number; maxToolCalls?: number },
 ) => {
     const startedAt = Date.now();
-    const manifest = getPermittedToolManifest(policy);
+    const permittedTools = listPermittedTools(policy);
+    const manifest: Record<string, string[]> = {};
+    const toolDescriptors = permittedTools.map((tool) => {
+        manifest[tool.providerSlug] ??= [];
+        manifest[tool.providerSlug].push(tool.jsName);
+        return {
+            provider: tool.providerSlug,
+            name: tool.jsName,
+            toolName: tool.toolName,
+            title: tool.title ?? undefined,
+            description: tool.description,
+            readOnly: tool.readOnly,
+            destructive: tool.destructive,
+            inputSchema: tool.inputSchema,
+            outputSchema: tool.outputSchema,
+        };
+    });
     let trackedCalls = 0;
 
     try {
         const sandboxResult = await runQuickJsSandbox({
             code: input.code,
             toolManifest: manifest,
+            toolDescriptors,
             limits: {
                 wallTimeoutMs: input.timeoutMs,
                 maxToolCalls: input.maxToolCalls,

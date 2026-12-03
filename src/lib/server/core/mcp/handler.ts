@@ -65,6 +65,7 @@ const configureGatewayServer = (server: McpServer, policy: GatewayPolicyContext)
                     "Run an async JavaScript snippet inside an isolated QuickJS WASM sandbox with access to all permitted tools.",
                     "Ideal for batching calls with Promise.all(), filtering large payloads (e.g. hundreds of Steam games), or cross-referencing data across providers.",
                     "Call any permitted tool `<provider>__<tool>` via `await tools.<provider>.<tool>(args)` or `await callTool('provider.tool', args)`, and `return` the final JSON summary.",
+                    "Use `listTools(provider?)` to list permitted tools and `describeTool('provider.tool')` to inspect a tool's description and JSON Schema (synchronous, free — does not count toward tool call limits).",
                     "Supports console.log(). No network, filesystem, or host globals exist.",
                 ].join(" "),
                 inputSchema: {
@@ -75,7 +76,7 @@ const configureGatewayServer = (server: McpServer, policy: GatewayPolicyContext)
                             type: "string",
                             minLength: 1,
                             maxLength: 32_000,
-                            description: "Async JS function body. Use `await tools.<provider>.<tool>(args)` and `return <result>`.",
+                            description: "Async JS function body. Use `listTools(provider?)`, `describeTool('provider.tool')`, `await tools.<provider>.<tool>(args)`, and `return <result>`.",
                         },
                         timeoutMs: {
                             type: "integer",

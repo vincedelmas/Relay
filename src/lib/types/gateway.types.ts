@@ -5,12 +5,12 @@ import type {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 export type ProviderKind = "remote_mcp" | "builtin";
 export type ProviderAuthType = "none" | "oauth" | "bearer";
 
-
-type GatewayState = Awaited<ReturnType<typeof getGatewayState>>;
 export type GatewayLog = GatewayState["logs"][number];
 export type GatewayClient = GatewayState["clients"][number];
 export type GatewayBuiltIn = GatewayState["builtins"][number];
 export type GatewayProvider = GatewayState["providers"][number];
+
+type GatewayState = Awaited<ReturnType<typeof getGatewayState>>;
 
 
 export interface ProviderPreset {
@@ -82,65 +82,78 @@ export interface GatewayPolicyContext {
     readOnly: boolean;
     clientId?: string | null;
     clientName?: string | null;
-    /** Null means admin/playground bypass (all enabled providers allowed). */
-    allowedProviderIds: string[] | null;
+    allowedProviderIds: string[];
 }
 
 
 export interface InvokedToolResponse {
     data: unknown;
+    isError: boolean;
     content: CallToolResult["content"];
     structuredContent?: Record<string, unknown>;
-    isError: boolean;
 }
 
 
 export interface McpClientAccess {
     userId: string;
     clientId: string;
-    clientName: string;
     readOnly: boolean;
+    clientName: string;
     allowedProviderIds: string[];
 }
 
 
 export interface RecordExecutionLogInput {
-    clientId?: string | null;
-    clientName?: string | null;
-    kind: "call" | "execute";
-    providerSlug?: string | null;
-    toolName?: string | null;
+    durationMs: number;
     code?: string | null;
     toolCallCount: number;
     status: "ok" | "error";
+    clientId?: string | null;
+    kind: "call" | "execute";
+    toolName?: string | null;
+    clientName?: string | null;
+    providerSlug?: string | null;
     errorMessage?: string | null;
-    durationMs: number;
 }
 
 
 export interface QuickJsSandboxLimits {
+    cpuTimeoutMs?: number;
+    maxToolCalls?: number;
+    maxLogsBytes?: number;
+    wallTimeoutMs?: number;
+    maxResultBytes?: number;
     memoryLimitBytes?: number;
     maxStackSizeBytes?: number;
-    cpuTimeoutMs?: number;
-    wallTimeoutMs?: number;
-    maxToolCalls?: number;
     maxToolResponseBytes?: number;
-    maxResultBytes?: number;
-    maxLogsBytes?: number;
+}
+
+
+export interface SandboxToolDescriptor {
+    name: string;
+    title?: string;
+    provider: string;
+    readOnly: boolean;
+    toolName?: string;
+    description: string;
+    destructive: boolean;
+    inputSchema: Record<string, unknown>;
+    outputSchema?: Record<string, unknown>;
 }
 
 
 export interface QuickJsSandboxOptions {
     code: string;
-    toolManifest: Record<string, string[]>;
-    callTool: (providerSlug: string, jsName: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>;
     limits?: QuickJsSandboxLimits;
+    toolManifest: Record<string, string[]>;
+    toolDescriptors?: SandboxToolDescriptor[];
+    callTool: (providerSlug: string, jsName: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>;
 }
 
 
 export interface QuickJsSandboxResult {
-    result: unknown;
     logs: string[];
-    toolCallCount: number;
+    result: unknown;
     durationMs: number;
+    toolCallCount: number;
 }

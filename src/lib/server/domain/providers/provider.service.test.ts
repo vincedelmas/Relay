@@ -49,12 +49,27 @@ describe("ProviderService policy + sandbox", () => {
             { logExecution: false },
         )).rejects.toThrow(/not permitted/i);
 
-        // QuickJS sandbox exposes only permitted namespaces
+        // QuickJS sandbox exposes only permitted namespaces and describes permitted schemas
         const execResult = await executeSandboxScript(
             { allowedProviderIds: [id], readOnly: true, clientName: "unit-test" },
-            { code: `return Object.keys(tools.${slug});` },
+            {
+                code: `
+                    const listed = listTools("${slug}");
+                    const schema = describeTool("${slug}.request");
+                    return {
+                        keys: Object.keys(tools.${slug}),
+                        listedIds: listed.map((t) => t.id),
+                        hasInputProps: Boolean(schema.inputSchema && schema.inputSchema.properties),
+                    };
+                `,
+            },
         );
-        expect(execResult.result).toEqual(["request"]);
+        expect(execResult.result).toEqual({
+            keys: ["request"],
+            listedIds: [`${slug}.request`],
+            hasInputProps: true,
+        });
+        expect(execResult.toolCallCount).toBe(0);
 
         // Steam path traversal / full URL injection is rejected
         await expect(invokePermittedTool(

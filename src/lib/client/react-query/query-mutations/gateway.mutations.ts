@@ -8,8 +8,6 @@ import {
     deleteProviderFn,
     disconnectClientFn,
     disconnectProviderOAuthFn,
-    playgroundCallFn,
-    playgroundExecuteFn,
     saveClientPolicyFn,
     startProviderOAuthFn,
     syncProviderFn,
@@ -176,29 +174,6 @@ export const useOAuthConsentMutation = (params: {
         onSuccess: (data) => {
             window.location.assign(data.url);
         },
-    });
-};
-
-
-export const usePlaygroundCallMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (input: { tool: string; argsText: string }) => {
-            const parsed = JSON.parse(input.argsText || "{}") as Record<string, unknown>;
-            return playgroundCallFn({ data: { tool: input.tool, args: parsed } });
-        },
-        onSettled: () => queryClient.invalidateQueries({ queryKey: gatewayStateOptions.queryKey }),
-    });
-};
-
-
-export const usePlaygroundExecuteMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (code: string) => playgroundExecuteFn({ data: { code } }),
-        onSettled: () => queryClient.invalidateQueries({ queryKey: gatewayStateOptions.queryKey }),
     });
 };
 

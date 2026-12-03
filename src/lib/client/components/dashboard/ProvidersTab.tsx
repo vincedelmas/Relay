@@ -7,31 +7,12 @@ import {Label} from "@/lib/client/components/ui/label";
 import {Button} from "@/lib/client/components/ui/button";
 import {Switch} from "@/lib/client/components/ui/switch";
 import {Separator} from "@/lib/client/components/ui/separator";
-import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
+import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/lib/client/components/ui/tooltip";
 import type {GatewayBuiltIn, GatewayProvider, ProviderPreset} from "@/lib/types/gateway.types";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
-import {
-    AlertCircle,
-    ChevronDown,
-    ChevronRight,
-    Cpu,
-    Globe,
-    KeyRound,
-    Link2,
-    Lock,
-    Play,
-    Plus,
-    RefreshCw,
-    Search,
-    Settings2,
-    Shield,
-    Trash2,
-    Unlink,
-    Wrench,
-    X,
-} from "lucide-react";
+import {AlertCircle, ChevronDown, ChevronRight, Cpu, Globe, KeyRound, Link2, Lock, Plus, RefreshCw, Search, Settings2, Shield, Trash2, Unlink, Wrench, X} from "lucide-react";
 import {
     useCreateProviderMutation,
     useDeleteProviderMutation,
@@ -55,20 +36,16 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
 interface ProvidersTabProps {
     builtins: GatewayBuiltIn[];
     providers: GatewayProvider[];
-    onTryTool?: (toolId: string) => void;
 }
 
 
-export function ProvidersTab({ providers, builtins, onTryTool }: ProvidersTabProps) {
-    const [addDialogState, setAddDialogState] = useState<{ open: boolean; key: number; preset?: ProviderPreset }>({
-        open: false,
-        key: 0,
-    });
+export function ProvidersTab({ providers, builtins }: ProvidersTabProps) {
     const [filterQuery, setFilterQuery] = useState("");
     const [toolFilters, setToolFilters] = useState<Record<string, string>>({});
     const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
     const [editingProvider, setEditingProvider] = useState<GatewayProvider | null>(null);
     const [deletingProvider, setDeletingProvider] = useState<GatewayProvider | null>(null);
+    const [addDialogState, setAddDialogState] = useState<{ open: boolean; key: number; preset?: ProviderPreset }>({ open: false, key: 0 });
 
     const syncMutation = useSyncProviderMutation();
     const deleteMutation = useDeleteProviderMutation();
@@ -106,14 +83,14 @@ export function ProvidersTab({ providers, builtins, onTryTool }: ProvidersTabPro
     const normalizedFilter = filterQuery.trim().toLowerCase();
     const filteredProviders = normalizedFilter
         ? providers.filter((p) =>
-            p.name.toLowerCase().includes(normalizedFilter)
-            || p.slug.toLowerCase().includes(normalizedFilter)
-            || (p.url?.toLowerCase().includes(normalizedFilter) ?? false)
-            || p.tools.some((t) =>
-                t.name.toLowerCase().includes(normalizedFilter)
-                || t.jsName.toLowerCase().includes(normalizedFilter)
-                || t.description.toLowerCase().includes(normalizedFilter),
-            ),
+                p.name.toLowerCase().includes(normalizedFilter)
+                || p.slug.toLowerCase().includes(normalizedFilter)
+                || (p.url?.toLowerCase().includes(normalizedFilter) ?? false)
+                || p.tools.some((t) =>
+                    t.name.toLowerCase().includes(normalizedFilter)
+                    || t.jsName.toLowerCase().includes(normalizedFilter)
+                    || t.description.toLowerCase().includes(normalizedFilter),
+                ),
         )
         : providers;
 
@@ -249,7 +226,7 @@ export function ProvidersTab({ providers, builtins, onTryTool }: ProvidersTabPro
                                                     "relative mt-0.5 flex size-9.5 shrink-0 items-center justify-center rounded-lg border",
                                                     p.kind === "builtin"
                                                         ? "border-brand/25 bg-brand/10 text-brand"
-                                                        : "border-white/[0.08] bg-white/[0.03] text-foreground/85",
+                                                        : "border-white/8 bg-white/3 text-foreground/85",
                                                 )}
                                             >
                                                 {p.kind === "builtin"
@@ -426,7 +403,7 @@ export function ProvidersTab({ providers, builtins, onTryTool }: ProvidersTabPro
                                     >
                                         {isExpanded ? <ChevronDown/> : <ChevronRight/>}
                                         {isExpanded ? "Hide tools" : "Inspect tools"}
-                                        <span className="ml-0.5 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-foreground/80">
+                                        <span className="ml-0.5 rounded bg-white/6 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-foreground/80">
                                             {p.enabledToolCount}/{p.toolCount}
                                         </span>
                                     </Button>
@@ -445,87 +422,67 @@ export function ProvidersTab({ providers, builtins, onTryTool }: ProvidersTabPro
                                             <div className="flex flex-col gap-2">
                                                 {p.tools.length > 5 && (
                                                     <div className="relative">
-                                                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"/>
+                                                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5
+                                                        -translate-y-1/2 text-muted-foreground"/>
                                                         <Input
-                                                            value={toolFilters[p.id] ?? ""}
-                                                            onChange={(e) => setToolFilters((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                                                            placeholder={`Filter ${p.tools.length} tools in ${p.slug}...`}
-                                                            aria-label={`Filter ${p.name} tools`}
                                                             className="h-7.5 pl-8 text-xs"
+                                                            value={toolFilters[p.id] ?? ""}
+                                                            aria-label={`Filter ${p.name} tools`}
+                                                            placeholder={`Filter ${p.tools.length} tools in ${p.slug}...`}
+                                                            onChange={(eV) => setToolFilters(prev => ({ ...prev, [p.id]: eV.target.value }))}
                                                         />
                                                     </div>
                                                 )}
 
-                                                <div className="relay-code-well max-h-80 divide-y divide-white/[0.05] overflow-y-auto rounded-lg">
+                                                <div className="relay-code-well max-h-80 divide-y divide-white/5 overflow-y-auto rounded-lg">
                                                     {visibleTools.length === 0 ? (
                                                         <p className="py-5 text-center text-xs text-muted-foreground">
                                                             No tools match &ldquo;{toolFilters[p.id]}&rdquo;.
                                                         </p>
                                                     ) : (
-                                                        visibleTools.map((tool) => {
-                                                            const fullToolId = `${p.slug}.${tool.jsName}`;
-                                                            return (
-                                                                <div
-                                                                    key={tool.id}
-                                                                    className={cn(
-                                                                        "group/tool flex items-start justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.025]",
-                                                                        !tool.enabled && "opacity-55",
+                                                        visibleTools.map((tool) => (
+                                                            <div
+                                                                key={tool.id}
+                                                                className={cn(
+                                                                    "flex items-start justify-between gap-3 px-3 py-2.5 " +
+                                                                    "transition-colors hover:bg-white/2.5",
+                                                                    !tool.enabled && "opacity-55",
+                                                                )}
+                                                            >
+                                                                <div className="min-w-0 flex-1">
+                                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                                        <code className="font-mono text-xs font-medium text-foreground">
+                                                                            <span className="text-muted-foreground">{p.slug}.</span>
+                                                                            {tool.jsName}
+                                                                        </code>
+                                                                        {tool.readOnly && (
+                                                                            <Badge variant="info" className="h-4 px-1.5 text-[10px]">
+                                                                                read-only
+                                                                            </Badge>
+                                                                        )}
+                                                                        {tool.destructive && (
+                                                                            <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">
+                                                                                destructive
+                                                                            </Badge>
+                                                                        )}
+                                                                    </div>
+                                                                    {tool.description && (
+                                                                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                                                            {tool.description}
+                                                                        </p>
                                                                     )}
-                                                                >
-                                                                    <div className="min-w-0 flex-1">
-                                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                                            <code className="font-mono text-xs font-medium text-foreground">
-                                                                                <span className="text-muted-foreground">{p.slug}.</span>
-                                                                                {tool.jsName}
-                                                                            </code>
-                                                                            {tool.readOnly && (
-                                                                                <Badge variant="info" className="h-4 px-1.5 text-[10px]">
-                                                                                    read-only
-                                                                                </Badge>
-                                                                            )}
-                                                                            {tool.destructive && (
-                                                                                <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">
-                                                                                    destructive
-                                                                                </Badge>
-                                                                            )}
-                                                                        </div>
-                                                                        {tool.description && (
-                                                                            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                                                                                {tool.description}
-                                                                            </p>
-                                                                        )}
-                                                                    </div>
-
-                                                                    <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                                                                        {onTryTool && p.enabled && tool.enabled && (
-                                                                            <Tooltip>
-                                                                                <TooltipTrigger
-                                                                                    render={
-                                                                                        <Button
-                                                                                            variant="ghost"
-                                                                                            size="icon-xs"
-                                                                                            aria-label={`Try ${fullToolId} in Playground`}
-                                                                                            className="opacity-70 transition-opacity group-hover/tool:opacity-100 hover:text-brand"
-                                                                                            onClick={() => onTryTool(fullToolId)}
-                                                                                        />
-                                                                                    }
-                                                                                >
-                                                                                    <Play/>
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent>Try in Playground</TooltipContent>
-                                                                            </Tooltip>
-                                                                        )}
-
-                                                                        <Switch
-                                                                            size="sm"
-                                                                            aria-label={`Enable ${tool.name}`}
-                                                                            checked={tool.enabled}
-                                                                            onCheckedChange={(checked) => toggleToolMutation.mutate({ toolId: tool.id, enabled: checked })}
-                                                                        />
-                                                                    </div>
                                                                 </div>
-                                                            );
-                                                        })
+
+                                                                <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                                                                    <Switch
+                                                                        size="sm"
+                                                                        aria-label={`Enable ${tool.name}`}
+                                                                        checked={tool.enabled}
+                                                                        onCheckedChange={(checked) => toggleToolMutation.mutate({ toolId: tool.id, enabled: checked })}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        ))
                                                     )}
                                                 </div>
                                             </div>
@@ -798,7 +755,7 @@ function AddProviderDialog({ open, builtins, initialPreset, onOpenChange }: AddP
                                             className={cn(
                                                 "rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                                                 authType === option
-                                                    ? "bg-card text-foreground shadow-sm ring-1 ring-white/[0.08]"
+                                                    ? "bg-card text-foreground shadow-sm ring-1 ring-white/8"
                                                     : "text-muted-foreground hover:text-foreground",
                                             )}
                                         >
@@ -976,7 +933,7 @@ function EditProviderDialog({ provider, builtins, onClose }: EditProviderDialogP
                                             className={cn(
                                                 "rounded-md px-2.5 py-1.5 text-xs font-medium transition-all",
                                                 authType === option
-                                                    ? "bg-card text-foreground shadow-sm ring-1 ring-white/[0.08]"
+                                                    ? "bg-card text-foreground shadow-sm ring-1 ring-white/8"
                                                     : "text-muted-foreground hover:text-foreground",
                                             )}
                                         >

@@ -1,4 +1,4 @@
-import type {QuickJsSandboxLimits, QuickJsSandboxOptions, QuickJsSandboxResult} from "@/lib/types/gateway.types";
+import type {QuickJsSandboxLimits, QuickJsSandboxOptions, QuickJsSandboxResult, SandboxToolDescriptor} from "@/lib/types/gateway.types";
 import {newQuickJSWASMModule, type QuickJSContext, type QuickJSDeferredPromise, type QuickJSHandle, type QuickJSWASMModule, RELEASE_SYNC} from "quickjs-emscripten";
 
 
@@ -12,8 +12,8 @@ const DEFAULT_LIMITS: Required<QuickJsSandboxLimits> = {
     maxLogsBytes: 32 * 1024,
     maxResultBytes: 64 * 1024,
     maxStackSizeBytes: 512 * 1024,
-    maxToolResponseBytes: 2 * 1024 * 1024,
     memoryLimitBytes: 32 * 1024 * 1024,
+    maxToolResponseBytes: 2 * 1024 * 1024,
 };
 
 
@@ -47,8 +47,12 @@ const buildBootstrapScript = (toolManifest: Record<string, string[]>): string =>
         (() => {
             const __log = globalThis.__relayLog;
             const __call = globalThis.__relayCallTool;
+            const __listTools = globalThis.__relayListTools;
+            const __describeTool = globalThis.__relayDescribeTool;
             delete globalThis.__relayLog;
             delete globalThis.__relayCallTool;
+            delete globalThis.__relayListTools;
+            delete globalThis.__relayDescribeTool;
 
             const formatArg = (value) => {
                 if (typeof value === "string") return value;
@@ -79,6 +83,24 @@ const buildBootstrapScript = (toolManifest: Record<string, string[]>): string =>
             }
             globalThis.tools = Object.freeze(toolsObj);
 
+            globalThis.listTools = (provider) => {
+                if (provider !== undefined && typeof provider !== "string") {
+                    throw new TypeError("Provider slug must be a string.");
+                }
+                return JSON.parse(__listTools(provider ?? ""));
+            };
+
+            globalThis.describeTool = (fullName) => {
+                if (typeof fullName !== "string" || !fullName.trim()) {
+                    throw new TypeError("Tool name must be a non-empty string like 'provider.tool'");
+                }
+                const raw = __describeTool(fullName);
+                if (raw === null) {
+                    throw new Error(\`Tool "\${fullName}" is not permitted or not found. Call listTools() to inspect available tools.\`);
+                }
+                return JSON.parse(raw);
+            };
+
             globalThis.callTool = (fullName, args) => {
                 if (typeof fullName !== "string") {
                     return Promise.reject(new TypeError("Tool name must be a string like 'provider.tool'"));
@@ -92,6 +114,49 @@ const buildBootstrapScript = (toolManifest: Record<string, string[]>): string =>
             };
         })();
     `;
+};
+
+
+const resolveSandboxDescriptors = (options: QuickJsSandboxOptions): SandboxToolDescriptor[] => {
+    if (options.toolDescriptors) return options.toolDescriptors;
+
+    const descriptors: SandboxToolDescriptor[] = [];
+    for (const [provider, names] of Object.entries(options.toolManifest)) {
+        for (const name of names) {
+            descriptors.push({
+                provider,
+                name,
+                description: "",
+                readOnly: false,
+                destructive: false,
+                inputSchema: { type: "object", properties: {} },
+            });
+        }
+    }
+    return descriptors;
+};
+
+
+const findSandboxToolDescriptor = (descriptors: SandboxToolDescriptor[], identifier: string): SandboxToolDescriptor | undefined => {
+    const trimmed = identifier.trim();
+    if (!trimmed) return undefined;
+
+    const providerSlugs = [...new Set(descriptors.map((d) => d.provider))].sort((a, b) => b.length - a.length);
+    for (const slug of providerSlugs) {
+        if (trimmed.startsWith(`${slug}__`)) {
+            const toolKey = trimmed.slice(slug.length + 2);
+            const match = descriptors.find((d) => d.provider === slug && d.name === toolKey);
+            if (match) return match;
+        }
+    }
+
+    const sepIdx = trimmed.includes(".") ? trimmed.indexOf(".") : trimmed.indexOf(":");
+    if (sepIdx <= 0 || sepIdx === trimmed.length - 1) return undefined;
+
+    const provider = trimmed.slice(0, sepIdx);
+    const toolKey = trimmed.slice(sepIdx + 1);
+    return descriptors.find((d) => d.provider === provider && d.name === toolKey)
+        ?? descriptors.find((d) => d.provider === provider && d.toolName === toolKey);
 };
 
 
@@ -273,7 +338,47 @@ export const runQuickJsSandbox = async (options: QuickJsSandboxOptions): Promise
         vm.setProp(vm.global, "__relayCallTool", callToolFn);
         callToolFn.dispose();
 
-        // Install frozen console, tools, and callTool globals
+        // Expose host read-only tool discovery bridges (do not count against maxToolCalls)
+        const descriptors = resolveSandboxDescriptors(options);
+
+        const listToolsFn = vm.newFunction("__relayListTools", (providerHandle) => {
+            const filter = providerHandle ? vm.getString(providerHandle).trim() : "";
+            const entries = (filter ? descriptors.filter((d) => d.provider === filter) : descriptors).map((d) => ({
+                id: `${d.provider}.${d.name}`,
+                provider: d.provider,
+                name: d.name,
+                ...(d.title ? { title: d.title } : {}),
+                description: d.description,
+                readOnly: d.readOnly,
+                destructive: d.destructive,
+            }));
+            return vm.newString(JSON.stringify(entries));
+        });
+        vm.setProp(vm.global, "__relayListTools", listToolsFn);
+        listToolsFn.dispose();
+
+        const describeToolFn = vm.newFunction("__relayDescribeTool", (nameHandle) => {
+            const name = nameHandle ? vm.getString(nameHandle) : "";
+            const match = findSandboxToolDescriptor(descriptors, name);
+            if (!match) return vm.null;
+
+            return vm.newString(JSON.stringify({
+                id: `${match.provider}.${match.name}`,
+                provider: match.provider,
+                name: match.name,
+                ...(match.toolName && match.toolName !== match.name ? { toolName: match.toolName } : {}),
+                ...(match.title ? { title: match.title } : {}),
+                description: match.description,
+                readOnly: match.readOnly,
+                destructive: match.destructive,
+                inputSchema: { type: "object", ...match.inputSchema },
+                ...(match.outputSchema ? { outputSchema: match.outputSchema } : {}),
+            }));
+        });
+        vm.setProp(vm.global, "__relayDescribeTool", describeToolFn);
+        describeToolFn.dispose();
+
+        // Install frozen console, tools, listTools, describeTool, and callTool globals
         const bootstrapRes = withCpuAccounting(() => {
             return vm.evalCode(buildBootstrapScript(options.toolManifest), "relay-bootstrap.js");
         });

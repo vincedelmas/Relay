@@ -11,8 +11,6 @@ import {
     createProvider,
     deleteProvider,
     disconnectProviderOAuth,
-    executeSandboxScript,
-    invokePermittedTool,
     listProvidersWithSummary,
     syncProviderTools,
     toggleProviderTool,
@@ -176,47 +174,6 @@ export const disconnectClientFn = createServerFn({ method: "POST" })
     .handler(({ data, context: { currentUser } }) => {
         revokeClientConnection(currentUser.id, data.clientId);
         return { ok: true };
-    });
-
-
-export const playgroundCallFn = createServerFn({ method: "POST" })
-    .middleware([requiredAuthMiddleware])
-    .validator(z.object({
-        tool: z.string().min(1),
-        args: z.record(z.string(), z.unknown()).default({}),
-    }))
-    .handler(async ({ data }) => {
-        const res = await invokePermittedTool(
-            { allowedProviderIds: null, readOnly: false, clientName: "Playground" },
-            data.tool,
-            data.args,
-        );
-        return {
-            isError: res.isError,
-            text: res.content
-                .map((c) => (c.type === "text" ? c.text : JSON.stringify(c, null, 2)))
-                .join("\n"),
-        };
-    });
-
-
-export const playgroundExecuteFn = createServerFn({ method: "POST" })
-    .middleware([requiredAuthMiddleware])
-    .validator(z.object({
-        code: z.string().min(1).max(32_000),
-        timeoutMs: z.number().int().min(1_000).max(60_000).optional(),
-    }))
-    .handler(async ({ data }) => {
-        const res = await executeSandboxScript(
-            { allowedProviderIds: null, readOnly: false, clientName: "Playground" },
-            data,
-        );
-        return {
-            resultJson: JSON.stringify(res.result, null, 2),
-            logs: res.logs,
-            toolCallCount: res.toolCallCount,
-            durationMs: res.durationMs,
-        };
     });
 
 

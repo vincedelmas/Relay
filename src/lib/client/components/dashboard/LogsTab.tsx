@@ -7,26 +7,25 @@ import {Button} from "@/lib/client/components/ui/button";
 import type {GatewayLog} from "@/lib/types/gateway.types";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 import {useClearLogsMutation} from "@/lib/client/react-query/query-mutations/gateway.mutations";
-import {Activity, AlertCircle, Check, ChevronDown, ChevronRight, Code2, Copy, Play, Search, Terminal, Trash2, X} from "lucide-react";
+import {Activity, AlertCircle, Check, ChevronDown, ChevronRight, Code2, Copy, Play, Search, Trash2, X} from "lucide-react";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 
 
 interface LogsTabProps {
     logs: GatewayLog[];
-    onReplayScript?: (code: string) => void;
 }
 
 
-export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
+export function LogsTab({ logs }: LogsTabProps) {
+    const clearMutation = useClearLogsMutation();
+    const [searchQuery, setSearchQuery] = useState("");
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
     const [statusFilter, setStatusFilter] = useState<"all" | "ok" | "error">("all");
     const [kindFilter, setKindFilter] = useState<"all" | "execute" | "call">("all");
-    const [searchQuery, setSearchQuery] = useState("");
-    const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
-    const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-    const [copiedId, setCopiedId] = useState<string | null>(null);
-
-    const clearMutation = useClearLogsMutation();
 
     const errorCount = logs.filter((l) => l.status === "error").length;
 
@@ -67,11 +66,11 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                     </h2>
                     <p className="text-sm text-muted-foreground">
                         Every <code className="font-mono text-xs text-foreground/85">call</code> and QuickJS{" "}
-                        <code className="font-mono text-xs text-foreground/85">execute</code> run across connected AI clients and the playground.
+                        <code className="font-mono text-xs text-foreground/85">execute</code> run across connected AI clients.
                     </p>
                 </div>
 
-                {logs.length > 0 && (
+                {logs.length > 0 &&
                     <Button
                         size="xs"
                         variant="outline"
@@ -81,7 +80,7 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                         <Trash2/>
                         Clear logs
                     </Button>
-                )}
+                }
             </div>
 
             {logs.length > 0 && (
@@ -96,16 +95,16 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                                     className={cn(
                                         "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-all",
                                         statusFilter === status
-                                            ? "bg-card text-foreground shadow-sm ring-1 ring-white/[0.08]"
+                                            ? "bg-card text-foreground shadow-sm ring-1 ring-white/8"
                                             : "text-muted-foreground hover:text-foreground",
                                     )}
                                 >
                                     {status === "all" ? "All" : status === "ok" ? "OK" : "Errors"}
-                                    {status === "error" && errorCount > 0 && (
+                                    {status === "error" && errorCount > 0 &&
                                         <span className="font-mono text-[10px] text-destructive tabular-nums">
                                             {errorCount}
                                         </span>
-                                    )}
+                                    }
                                 </button>
                             ))}
                         </div>
@@ -119,7 +118,7 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                                     className={cn(
                                         "rounded-md px-2.5 py-1 font-medium transition-all",
                                         kindFilter === kind
-                                            ? "bg-card text-foreground shadow-sm ring-1 ring-white/[0.08]"
+                                            ? "bg-card text-foreground shadow-sm ring-1 ring-white/8"
                                             : "text-muted-foreground hover:text-foreground",
                                     )}
                                 >
@@ -155,25 +154,30 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
             {logs.length === 0 ? (
                 <Card className="border-dashed border-border/90 bg-card/50">
                     <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                        <div className="flex size-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03] text-muted-foreground">
+                        <div className="flex size-12 items-center justify-center rounded-2xl border border-white/8 bg-white/3
+                        text-muted-foreground">
                             <Activity className="size-5"/>
                         </div>
                         <div className="max-w-md space-y-1">
-                            <p className="text-base font-semibold tracking-tight">No executions recorded yet</p>
+                            <p className="text-base font-semibold tracking-tight">
+                                No executions recorded yet
+                            </p>
                             <p className="text-sm text-muted-foreground">
                                 Tool calls and QuickJS script executions will appear here with latency, client attribution, and error details.
                             </p>
                         </div>
                     </CardContent>
                 </Card>
-            ) : filteredLogs.length === 0 ? (
+            ) : filteredLogs.length === 0 ?
                 <Card>
                     <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
                         <Search className="size-6 text-muted-foreground"/>
-                        <p className="font-medium">No log entries match your current filters</p>
+                        <p className="font-medium">
+                            No log entries match your current filters
+                        </p>
                         <Button
-                            variant="ghost"
                             size="xs"
+                            variant="ghost"
                             onClick={() => {
                                 setStatusFilter("all");
                                 setKindFilter("all");
@@ -184,7 +188,7 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                         </Button>
                     </CardContent>
                 </Card>
-            ) : (
+                :
                 <div className="overflow-hidden rounded-xl border border-border/80 bg-card/85 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
                     <div className="divide-y divide-border/60">
                         {filteredLogs.map((entry) => {
@@ -239,7 +243,7 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                             );
 
                             return (
-                                <div key={entry.id} className="transition-colors hover:bg-white/[0.015]">
+                                <div key={entry.id} className="transition-colors hover:bg-white/1.5">
                                     {hasDetails ? (
                                         <button
                                             type="button"
@@ -271,32 +275,20 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
 
                                             {entry.code && (
                                                 <div className="relay-code-well overflow-hidden rounded-lg">
-                                                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-1.5">
+                                                    <div className="flex items-center justify-between gap-2 border-b border-white/6
+                                                    bg-white/2 px-3 py-1.5">
                                                         <span className="font-mono text-[11px] text-muted-foreground">
                                                             QuickJS script
                                                         </span>
-                                                        <div className="flex items-center gap-1">
-                                                            <Button
-                                                                type="button"
-                                                                size="xs"
-                                                                variant="ghost"
-                                                                onClick={() => copyCode(entry.id, entry.code!)}
-                                                            >
-                                                                {copiedId === entry.id ? <Check className="text-brand"/> : <Copy/>}
-                                                                {copiedId === entry.id ? "Copied" : "Copy"}
-                                                            </Button>
-                                                            {onReplayScript && (
-                                                                <Button
-                                                                    type="button"
-                                                                    size="xs"
-                                                                    variant="secondary"
-                                                                    onClick={() => onReplayScript(entry.code!)}
-                                                                >
-                                                                    <Terminal/>
-                                                                    Replay
-                                                                </Button>
-                                                            )}
-                                                        </div>
+                                                        <Button
+                                                            size="xs"
+                                                            type="button"
+                                                            variant="ghost"
+                                                            onClick={() => copyCode(entry.id, entry.code!)}
+                                                        >
+                                                            {copiedId === entry.id ? <Check className="text-brand"/> : <Copy/>}
+                                                            {copiedId === entry.id ? "Copied" : "Copy"}
+                                                        </Button>
                                                     </div>
                                                     <pre className="max-h-56 overflow-auto p-3 font-mono text-xs leading-relaxed text-foreground/90">
                                                         {entry.code}
@@ -310,7 +302,7 @@ export function LogsTab({ logs, onReplayScript }: LogsTabProps) {
                         })}
                     </div>
                 </div>
-            )}
+            }
 
             <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
                 <DialogContent className="sm:max-w-md">

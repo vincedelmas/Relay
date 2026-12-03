@@ -43,6 +43,8 @@ describe("QuickJS Code Mode sandbox", () => {
                     hasBun: typeof Bun !== "undefined",
                     hasRequire: typeof require !== "undefined",
                     hasBridge: typeof __relayCallTool !== "undefined",
+                    hasListBridge: typeof __relayListTools !== "undefined",
+                    hasDescribeBridge: typeof __relayDescribeTool !== "undefined",
                 };
             `,
         });
@@ -53,7 +55,71 @@ describe("QuickJS Code Mode sandbox", () => {
             hasBun: false,
             hasRequire: false,
             hasBridge: false,
+            hasListBridge: false,
+            hasDescribeBridge: false,
         });
+    });
+
+    test("supports synchronous listTools() and describeTool() without consuming toolCallCount", async () => {
+        const res = await runQuickJsSandbox({
+            toolManifest: {
+                mylists: ["admin_query_books", "admin_propose_book_curation"],
+                steam: ["request"],
+            },
+            toolDescriptors: [
+                {
+                    provider: "mylists",
+                    name: "admin_query_books",
+                    description: "Query catalog",
+                    readOnly: true,
+                    destructive: false,
+                    inputSchema: { type: "object", required: ["action"], properties: { action: { type: "string" } } },
+                },
+                {
+                    provider: "mylists",
+                    name: "admin_propose_book_curation",
+                    description: "Stage proposals",
+                    readOnly: false,
+                    destructive: false,
+                    inputSchema: { type: "object", required: ["proposals"], properties: { proposals: { type: "array" } } },
+                },
+                {
+                    provider: "steam",
+                    name: "request",
+                    description: "Steam API",
+                    readOnly: true,
+                    destructive: false,
+                    inputSchema: { type: "object", required: ["path"], properties: { path: { type: "string" } } },
+                },
+            ],
+            callTool: async () => ({ ok: true }),
+            code: `
+                const all = listTools();
+                const onlyMylists = listTools("mylists");
+                const byDot = describeTool("mylists.admin_propose_book_curation");
+                const byClassic = describeTool("mylists__admin_query_books");
+                return {
+                    allIds: all.map((t) => t.id),
+                    onlyMylistsIds: onlyMylists.map((t) => t.id),
+                    byDotRequired: byDot.inputSchema.required,
+                    byClassicReadOnly: byClassic.readOnly,
+                };
+            `,
+        });
+
+        expect(res.toolCallCount).toBe(0);
+        expect(res.result).toEqual({
+            allIds: ["mylists.admin_query_books", "mylists.admin_propose_book_curation", "steam.request"],
+            onlyMylistsIds: ["mylists.admin_query_books", "mylists.admin_propose_book_curation"],
+            byDotRequired: ["proposals"],
+            byClassicReadOnly: true,
+        });
+
+        await expect(runQuickJsSandbox({
+            toolManifest: { steam: ["request"] },
+            callTool: async () => null,
+            code: `return describeTool("mylists.secret");`,
+        })).rejects.toThrow(/not permitted or not found/i);
     });
 
     test("interrupts synchronous infinite loops via CPU timeout", async () => {
